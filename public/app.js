@@ -1,8 +1,59 @@
+import { createSuiteAnalysis } from './suite-analysis.js';
+
 (() => {
-  const APP_VERSION = 1;
+  const APP_VERSION = 2;
   const DB_NAME = 'video-element-diagnostics';
   const DB_VERSION = 1;
   const RESULT_STORE = 'iteration-results';
+
+  const TOPOLOGY_PROFILES = [
+    {
+      id: 'T0-publisher-only',
+      includeSubscriber: false,
+      label: 'Publisher only',
+    },
+    {
+      id: 'T1-subscriber-no-media',
+      label: 'Subscriber with audio/video disabled',
+      subscribeAudio: false,
+      subscribeVideo: false,
+    },
+    {
+      id: 'T2-subscriber-video-only',
+      label: 'Subscriber video only',
+      subscribeAudio: false,
+      subscribeVideo: true,
+    },
+    {
+      id: 'T2A-subscriber-audio-only',
+      label: 'Subscriber audio only',
+      subscribeAudio: true,
+      subscribeVideo: false,
+    },
+    {
+      id: 'T3-subscriber-audio-video',
+      label: 'Subscriber audio and video',
+      subscribeAudio: true,
+      subscribeVideo: true,
+    },
+  ];
+
+  const PREBUFFER_PROFILES = [
+    {
+      id: 'M0-stock-prebuffer',
+      label: 'Stock initial prebuffer and frame sampling',
+    },
+    {
+      _disableInitialVideoBuffer: true,
+      id: 'M1-transition-only-prebuffer',
+      label: 'No initial prebuffer; transitions unchanged',
+    },
+    {
+      _disableVideoBufferFrameSampling: true,
+      id: 'M2-temporary-player-no-sampling',
+      label: 'Initial temporary player without black-frame sampling',
+    },
+  ];
 
   const byId = id => document.getElementById(id);
   const els = {
@@ -24,6 +75,7 @@
     plainPublisher: byId('plain-publisher'),
     plainSubscriber: byId('plain-subscriber'),
     probeMode: byId('probe-mode'),
+    profile: byId('profile'),
     publishAudio: byId('publish-audio'),
     publishVideo: byId('publish-video'),
     rawErrors: byId('raw-errors'),
@@ -44,6 +96,7 @@
     subscribeAudio: byId('subscribe-audio'),
     subscribeVideo: byId('subscribe-video'),
     testId: byId('test-id'),
+    testPlan: byId('test-plan'),
     token: byId('token'),
     uploadResults: byId('upload-results'),
     useServerSession: byId('use-server-session'),
@@ -193,19 +246,27 @@
     subscribeAudio: els.subscribeAudio.checked,
     subscribeVideo: els.subscribeVideo.checked,
     testId: els.testId.value.trim() || 'standalone-repro',
+    testPlan: els.testPlan.value,
     token: els.token.value.trim(),
   });
 
   const safeConfig = config => ({
     activeMs: config.activeMs,
     autoUpload: config.autoUpload,
+    blockNumber: config.blockNumber,
     deviceModel: config.deviceModel,
+    disableInitialVideoBuffer: Boolean(config._disableInitialVideoBuffer),
+    disableVideoBufferFrameSampling: Boolean(config._disableVideoBufferFrameSampling),
     frameMonitoring: config.frameMonitoring,
     gapMs: config.gapMs,
     gpu: config.gpu,
+    includeSubscriber: config.includeSubscriber !== false,
     insertDefaultUI: config.insertDefaultUI,
     iterations: config.iterations,
     probeMode: config.probeMode,
+    profileId: config.profileId,
+    profileLabel: config.profileLabel,
+    profileOrder: config.profileOrder,
     publishAudio: config.publishAudio,
     publishVideo: config.publishVideo,
     role: config.role,
@@ -215,6 +276,7 @@
     subscribeAudio: config.subscribeAudio,
     subscribeVideo: config.subscribeVideo,
     testId: config.testId,
+    testPlan: config.testPlan,
   });
 
   const validateConfig = (config) => {
@@ -229,6 +291,53 @@
     if (!Number.isFinite(config.activeMs) || config.activeMs < 3000) {
       throw new Error('active time must be at least 3000 ms');
     }
+  };
+
+  const shuffled = values => values
+    .map(value => ({ order: Math.random(), value }))
+    .sort((left, right) => left.order - right.order)
+    .map(({ value }) => value);
+
+  const createSchedule = (config) => {
+    if (config.testPlan === 'single') {
+      return Array.from({ length: config.iterations }, (_, index) => ({
+        blockNumber: index + 1,
+        config: {
+          ...config,
+          includeSubscriber: true,
+          profileId: 'single',
+          profileLabel: 'Single configured profile',
+          profileOrder: 1,
+        },
+      }));
+    }
+
+    const profiles = config.testPlan === 'prebuffer'
+      ? PREBUFFER_PROFILES
+      : TOPOLOGY_PROFILES;
+    const schedule = [];
+    for (let blockNumber = 1; blockNumber <= config.iterations; blockNumber++) {
+      shuffled(profiles).forEach((profile, profileIndex) => {
+        schedule.push({
+          blockNumber,
+          config: {
+            ...config,
+            ...profile,
+            frameMonitoring: false,
+            includeSubscriber: profile.includeSubscriber !== false,
+            probeMode: 'none',
+            profileId: profile.id,
+            profileLabel: profile.label,
+            profileOrder: profileIndex + 1,
+            publishAudio: true,
+            publishVideo: true,
+            rtcStatsPolling: false,
+            statsPolling: false,
+          },
+        });
+      });
+    }
+    return schedule;
   };
 
   const loadSdk = async (url) => {
@@ -453,6 +562,8 @@
     clearSlot(els.plainSubscriber);
     const label = `subscriber-${iteration}`;
     const options = {
+      _disableInitialVideoBuffer: Boolean(config._disableInitialVideoBuffer),
+      _disableVideoBufferFrameSampling: Boolean(config._disableVideoBufferFrameSampling),
       height: '100%',
       insertDefaultUI: config.insertDefaultUI,
       insertMode: 'append',
@@ -538,20 +649,41 @@
     await delay(1000);
   };
 
-  const teardownIteration = async ({ publisher, subscriber, cleanup }) => {
-    cleanup.forEach(remove => remove());
+  const teardownIteration = async ({
+    cleanup,
+    diagnostics,
+    publisher,
+    subscriber,
+    summary,
+  }) => {
+    let teardownSucceeded = true;
+    summary.teardownErrors = [];
+    const recordTeardownError = (label, error) => {
+      teardownSucceeded = false;
+      const message = errorMessage(error);
+      summary.teardownErrors.push({ label, message });
+      log(`${label} teardown warning: ${message}`, true);
+    };
+
+    cleanup.forEach((remove) => {
+      try {
+        remove();
+      } catch (error) {
+        recordTeardownError('Control', error);
+      }
+    });
     if (subscriber) {
       try {
         state.session.unsubscribe(subscriber);
       } catch (error) {
-        log(`Subscriber teardown warning: ${errorMessage(error)}`, true);
+        recordTeardownError('Subscriber', error);
       }
     }
     if (publisher) {
       try {
         await destroyPublisher(publisher);
       } catch (error) {
-        log(`Publisher teardown warning: ${errorMessage(error)}`, true);
+        recordTeardownError('Publisher', error);
       }
     }
     await delay(300);
@@ -559,6 +691,24 @@
     clearSlot(els.plainPublisher);
     clearSlot(els.sdkSubscriber);
     clearSlot(els.plainSubscriber);
+
+    const documentVideoElements = Array.from(document.querySelectorAll('video'));
+    const trackedVideoElements = [
+      `publisher-${summary.iteration}`,
+      `plain-publisher-${summary.iteration}`,
+      `subscriber-${summary.iteration}`,
+      `plain-subscriber-${summary.iteration}`,
+    ].map(label => diagnostics.getTarget(label)?.element).filter(Boolean);
+    const observedVideoElements = Array.from(new Set([
+      ...documentVideoElements,
+      ...trackedVideoElements,
+    ]));
+    summary.postTeardownVideoElementCount = documentVideoElements.length;
+    summary.postTeardownTrackedVideoElementCount = trackedVideoElements.length;
+    summary.postTeardownBoundVideoCount = observedVideoElements
+      .filter(element => element.srcObject).length;
+    summary.teardownSucceeded = teardownSucceeded;
+    summary.teardownClean = teardownSucceeded && summary.postTeardownBoundVideoCount === 0;
   };
 
   const createDiagnostics = (config, iteration) => {
@@ -570,10 +720,18 @@
         audioEnabled: config.publishAudio || config.subscribeAudio,
         browserName: 'Chromium test browser',
         browserVersion: navigator.userAgent,
+        blockNumber: config.blockNumber,
         deviceModel: config.deviceModel || 'not-provided',
         elementLifecycle: config.insertDefaultUI ? 'default-ui' : 'manual-append',
+        globalRunOrdinal: iteration,
         gpu: config.gpu || 'not-provided',
         mediaMode: 'session-configured',
+        profileFlags: [
+          config._disableInitialVideoBuffer && 'disable-initial-buffer',
+          config._disableVideoBufferFrameSampling && 'disable-frame-sampling',
+        ].filter(Boolean).join(',') || 'stock',
+        profileId: config.profileId,
+        profileOrder: config.profileOrder,
         publisherInsertDefaultUI: config.insertDefaultUI,
         runNumber: iteration,
         sdkBuild: sanitizeSdkUrl(config.sdkUrl),
@@ -591,11 +749,16 @@
     return diagnostics;
   };
 
-  const createSummary = iteration => ({
+  const createSummary = (iteration, config) => ({
+    blockNumber: config.blockNumber,
     exceptions: [],
     finishedAt: undefined,
     iteration,
     plainElementErrors: 0,
+    profileId: config.profileId || 'single',
+    profileLabel: config.profileLabel || 'Single configured profile',
+    profileOrder: config.profileOrder || 1,
+    profileApplied: false,
     publisherInitError: undefined,
     sdkElementErrors: 0,
     startedAt: new Date().toISOString(),
@@ -604,11 +767,130 @@
     validSetup: false,
   });
 
+  const metricTotal = (record, metricNames) => Object.entries(record?.data || {})
+    .filter(([key, value]) =>
+      metricNames.some(metric => key.endsWith(`.${metric}`)) && Number.isFinite(value))
+    .reduce((total, [, value]) => total + value, 0);
+
+  const mediaContinuesAfter = (records, label, errorRecord, metricNames) => {
+    if (!errorRecord) {
+      return undefined;
+    }
+    const samples = records.filter(record =>
+      record.type === 'rtcStats' &&
+      record.label === label &&
+      record.performanceMs >= errorRecord.performanceMs
+    );
+    if (samples.length < 2) {
+      return undefined;
+    }
+    const first = metricTotal(samples[0], metricNames);
+    const last = metricTotal(samples[samples.length - 1], metricNames);
+    return last > first;
+  };
+
+  const firstDecodeError = (records, label, minimumPerformanceMs = -Infinity) => records.find(
+    record =>
+      record.type === 'element.error' &&
+      record.label === label &&
+      Number(record.data?.error?.code) === 3 &&
+      record.performanceMs >= minimumPerformanceMs
+  );
+
+  const classifyIteration = (summary, records) => {
+    const profileApplied = records.find(record => record.type === 'profile.applied');
+    const minimumPerformanceMs = profileApplied?.performanceMs ?? -Infinity;
+    const publisherLabel = `publisher-${summary.iteration}`;
+    const subscriberLabel = `subscriber-${summary.iteration}`;
+    const publisherError = firstDecodeError(records, publisherLabel, minimumPerformanceMs);
+    const subscriberError = firstDecodeError(records, subscriberLabel, minimumPerformanceMs);
+    const preProfileDecodeError = Boolean(profileApplied && records.some(record =>
+      record.type === 'element.error' &&
+      (record.label === publisherLabel || record.label === subscriberLabel) &&
+      Number(record.data?.error?.code) === 3 &&
+      record.performanceMs < profileApplied.performanceMs));
+    const plainErrors = records.filter(record =>
+      record.type === 'element.error' &&
+      record.label.startsWith('plain-') &&
+      Number(record.data?.error?.code) === 3 &&
+      record.performanceMs >= minimumPerformanceMs);
+
+    if (publisherError && subscriberError) {
+      summary.publisherSubscriberErrorDeltaMs = Number((
+        subscriberError.performanceMs - publisherError.performanceMs
+      ).toFixed(3));
+      summary.mainDecodeOutcome =
+        Math.abs(summary.publisherSubscriberErrorDeltaMs) <= 1000
+          ? 'COUPLED_MAIN_DECODE'
+          : 'SEPARATE_BOTH_DECODE';
+    } else if (publisherError) {
+      summary.mainDecodeOutcome = 'PUBLISHER_ONLY_DECODE';
+    } else if (subscriberError) {
+      summary.mainDecodeOutcome = 'SUBSCRIBER_ONLY_DECODE';
+    } else {
+      summary.mainDecodeOutcome = 'NO_MAIN_DECODE_ERROR';
+    }
+
+    const firstMainError = [publisherError, subscriberError]
+      .filter(Boolean)
+      .sort((left, right) => left.performanceMs - right.performanceMs)[0];
+    if (firstMainError && profileApplied) {
+      summary.errorAfterProfileMs = Number((
+        firstMainError.performanceMs - profileApplied.performanceMs
+      ).toFixed(3));
+      summary.postSubscriberCluster =
+        summary.errorAfterProfileMs >= 1000 && summary.errorAfterProfileMs <= 4000;
+    }
+    const plainFrameAfterMainError = firstMainError && records.some(record =>
+      record.type === 'snapshot' &&
+      record.label.startsWith('plain-') &&
+      record.data?.element?.frameState?.lastPresentedAt > firstMainError.performanceMs);
+    const trackStopObserved = records.some(record => record.type === 'track.stop.called');
+    const publisherMediaContinues = mediaContinuesAfter(
+      records,
+      `publisher-${summary.iteration}`,
+      publisherError,
+      ['bytesSent', 'framesEncoded', 'framesSent']
+    );
+    const subscriberMediaContinues = mediaContinuesAfter(
+      records,
+      `subscriber-${summary.iteration}`,
+      subscriberError,
+      ['bytesReceived', 'framesDecoded', 'framesReceived']
+    );
+
+    summary.preProfileDecodeError = preProfileDecodeError;
+    if (preProfileDecodeError) {
+      summary.validSetup = false;
+    }
+    summary.mainDecodeError = Boolean(firstMainError);
+    summary.plainDecodeError = plainErrors.length > 0;
+    summary.plainFrameAfterMainError = Boolean(plainFrameAfterMainError);
+    summary.publisherMediaContinues = publisherMediaContinues;
+    summary.subscriberMediaContinues = subscriberMediaContinues;
+    summary.trackStopObserved = trackStopObserved;
+    if (trackStopObserved) {
+      summary.causalBoundary = 'TRACK_OR_SOURCE_ACTION';
+    } else if (firstMainError && plainFrameAfterMainError && !summary.plainDecodeError) {
+      summary.causalBoundary = 'SDK_ELEMENT_LOCAL_CONFIRMED';
+    } else if (
+      firstMainError &&
+      (publisherMediaContinues === true || subscriberMediaContinues === true)
+    ) {
+      summary.causalBoundary = 'MEDIA_CONTINUES_AFTER_ELEMENT_ERROR';
+    } else if (firstMainError) {
+      summary.causalBoundary = 'UNRESOLVED_ELEMENT_DECODE';
+    } else {
+      summary.causalBoundary = 'NO_DECODE_ERROR';
+    }
+  };
+
   const checkpointIteration = async ({ config, diagnostics, summary }) => {
     diagnostics.snapshotAll('iteration-end');
     diagnostics.destroy();
     const diagnosticData = diagnostics.getExportData();
     const records = diagnosticData.records;
+    classifyIteration(summary, records);
     summary.rawElementErrorRecords = records.filter(record => record.type === 'element.error').length;
     summary.firstFrameAfterErrorRecords = records
       .filter(record => record.type === 'element.firstFrameAfterError').length;
@@ -639,7 +921,7 @@
 
   const runIteration = async (config, iteration, remoteStream) => {
     const diagnostics = createDiagnostics(config, iteration);
-    const summary = createSummary(iteration);
+    const summary = createSummary(iteration, config);
     const cleanup = [];
     let publisher;
     let subscriber;
@@ -647,7 +929,8 @@
     state.currentIteration = iteration;
     state.currentSummary = summary;
     els.iteration.textContent = String(iteration);
-    setStatus(`Iteration ${iteration}: creating Publisher`);
+    els.profile.textContent = config.profileId || 'single';
+    setStatus(`Iteration ${iteration} (${summary.profileLabel}): creating Publisher`);
 
     try {
       const publisherResult = createPublisher(config, diagnostics, iteration, summary);
@@ -669,75 +952,160 @@
         return false;
       });
       summary.publishState = 'pending';
-      await delay(250);
+      await delay(config.testPlan === 'single' ? 250 : 1000);
 
-      setStatus(`Iteration ${iteration}: creating Subscriber`);
-      const subscriberResult = createSubscriber(
-        config,
-        diagnostics,
-        iteration,
-        remoteStream,
-        summary
-      );
-      subscriber = subscriberResult.subscriber;
-      cleanup.push(() => subscriberResult.iterationCleanup.splice(0).forEach(remove => remove()));
-      summary.subscribeState = 'pending';
-      subscriberResult.subscribePromise.then(() => {
-        summary.subscribeState = 'success';
-      }).catch((error) => {
-        summary.subscribeState = 'failure';
-        log(`Subscribe error: ${errorMessage(error)}`, true);
+      let subscriberReady = true;
+      diagnostics.record('profile.applied', 'global', {
+        includeSubscriber: config.includeSubscriber !== false,
+        profileId: summary.profileId,
+        subscribeAudio: config.subscribeAudio,
+        subscribeVideo: config.subscribeVideo,
       });
-      await withTimeout(
-        subscriberResult.elementPromise,
-        10000,
-        'Subscriber video element was not created within 10 seconds'
-      );
-      summary.subscriberElementCreated = true;
+      summary.profileApplied = true;
+      if (config.includeSubscriber !== false) {
+        setStatus(`Iteration ${iteration} (${summary.profileLabel}): creating Subscriber`);
+        const subscriberResult = createSubscriber(
+          config,
+          diagnostics,
+          iteration,
+          remoteStream,
+          summary
+        );
+        subscriber = subscriberResult.subscriber;
+        cleanup.push(() => subscriberResult.iterationCleanup.splice(0).forEach(remove => remove()));
+        summary.subscribeState = 'pending';
+        const subscribeReadyPromise = subscriberResult.subscribePromise.then(() => {
+          summary.subscribeState = 'success';
+          return true;
+        }).catch((error) => {
+          summary.subscribeState = 'failure';
+          log(`Subscribe error: ${errorMessage(error)}`, true);
+          return false;
+        });
 
-      setStatus(`Iteration ${iteration}: active observation`);
+        if (config.subscribeVideo) {
+          await withTimeout(
+            subscriberResult.elementPromise,
+            10000,
+            'Subscriber video element was not created within 10 seconds'
+          );
+          summary.subscriberElementCreated = true;
+          subscriberReady = await withTimeout(
+            subscribeReadyPromise,
+            15000,
+            'Subscriber setup did not complete within 15 seconds'
+          );
+        } else {
+          subscriberReady = await withTimeout(
+            subscribeReadyPromise,
+            15000,
+            'Subscriber setup did not complete within 15 seconds'
+          );
+        }
+      } else {
+        summary.subscribeState = 'not-created';
+      }
+
+      setStatus(`Iteration ${iteration} (${summary.profileLabel}): active observation`);
       await delay(config.activeMs);
+      const elementErrors = diagnostics.getRecords()
+        .filter(record => record.type === 'element.error');
+      const lastElementError = elementErrors[elementErrors.length - 1];
+      if (lastElementError) {
+        const elapsedSinceError = Date.now() - Date.parse(lastElementError.timestamp);
+        const remainingPostErrorObservation = Math.max(0, 5000 - elapsedSinceError);
+        if (remainingPostErrorObservation > 0) {
+          setStatus(`Iteration ${iteration}: post-error observation`);
+          await delay(Math.min(remainingPostErrorObservation, 5000));
+        }
+      }
       const publishSucceeded = await withTimeout(
         publishPromise,
         20000,
         'Session.publish did not complete within 20 seconds'
       );
-      summary.validSetup = publishSucceeded && summary.subscriberElementCreated;
+      const subscriberSetupValid = config.includeSubscriber === false ||
+        (config.subscribeVideo
+          ? summary.subscriberElementCreated && subscriberReady
+          : subscriberReady);
+      summary.validSetup = publishSucceeded && subscriberSetupValid;
     } catch (error) {
       summary.iterationError = errorMessage(error);
       log(`Iteration ${iteration} error: ${summary.iterationError}`, true);
     } finally {
       setStatus(`Iteration ${iteration}: teardown and checkpoint`);
-      await teardownIteration({ cleanup, publisher, subscriber });
+      await teardownIteration({ cleanup, diagnostics, publisher, subscriber, summary });
       await checkpointIteration({ config, diagnostics, summary });
       state.currentDiagnostics = undefined;
       state.currentSummary = undefined;
     }
+    return summary;
   };
 
   const runDut = async (config) => {
     const remoteStream = await waitForRemoteStream();
-    for (let iteration = 1; iteration <= config.iterations; iteration++) {
+    const schedule = createSchedule(config);
+    const summaries = [];
+
+    for (let index = 0; index < schedule.length; index++) {
       if (state.stopRequested) {
         break;
       }
-      await runIteration(config, iteration, remoteStream);
-      if (!state.stopRequested && iteration < config.iterations) {
-        setStatus(`Waiting ${config.gapMs} ms before next iteration`);
+      const entry = schedule[index];
+      const profileConfig = {
+        ...entry.config,
+        blockNumber: entry.blockNumber,
+      };
+      const summary = await runIteration(profileConfig, index + 1, remoteStream);
+      summaries.push(summary);
+      if (!state.stopRequested && index < schedule.length - 1) {
+        setStatus(`Waiting ${config.gapMs} ms before next profile iteration`);
         await delay(config.gapMs);
       }
     }
+
+    if (config.testPlan !== 'single' && summaries.length) {
+      const analysis = createSuiteAnalysis(config, summaries);
+      const storedAnalysis = {
+        analysis,
+        appVersion: APP_VERSION,
+        savedAt: new Date().toISOString(),
+        type: 'suite-analysis',
+      };
+      await saveResult(storedAnalysis);
+      await refreshSavedCount();
+      log(`Suite deductions: ${analysis.deductions.join(', ')}`);
+      if (config.autoUpload) {
+        try {
+          const upload = await uploadPayload({
+            appVersion: APP_VERSION,
+            exportedAt: new Date().toISOString(),
+            results: [storedAnalysis],
+          });
+          log(`Auto-uploaded suite analysis. Diagnostic ID: ${upload.id}`);
+        } catch (error) {
+          log(`Suite analysis upload failed: ${errorMessage(error)}`, true);
+        }
+      }
+    }
+
     setStatus(state.stopRequested ? 'Stopped after current iteration' : 'All iterations complete');
   };
 
   const startPeer = async (config) => {
-    const diagnostics = createDiagnostics(config, 0);
+    const peerConfig = {
+      ...config,
+      profileId: 'peer',
+      profileLabel: 'Persistent remote peer',
+      profileOrder: 1,
+    };
+    const diagnostics = createDiagnostics(peerConfig, 0);
     state.currentDiagnostics = diagnostics;
-    const summary = createSummary(0);
+    const summary = createSummary(0, peerConfig);
     state.currentSummary = summary;
-    state.peerConfig = config;
+    state.peerConfig = peerConfig;
     state.peerSummary = summary;
-    const publisherResult = createPublisher(config, diagnostics, 0, summary);
+    const publisherResult = createPublisher(peerConfig, diagnostics, 0, summary);
     state.peerPublisher = publisherResult.publisher;
     state.peerCleanup = publisherResult.iterationCleanup;
     await publisherResult.initPromise;
@@ -965,6 +1333,14 @@
         throw new Error('IndexedDB is required to checkpoint iteration results');
       }
       await loadSdk(config.sdkUrl);
+      if (
+        config.testPlan === 'prebuffer' &&
+        OT._?.videoElementDiagnosticProfiles?.prebuffer !== true
+      ) {
+        throw new Error(
+          'Initial Subscriber prebuffer suite requires a diagnostic SDK build with profile support'
+        );
+      }
       installGlobalExceptionCounter();
       setStatus('Connecting to session…');
       await connectSession(config);
@@ -1020,6 +1396,15 @@
   });
   els.resetServerSession.addEventListener('click', () => {
     resetServerSession().catch(error => log(errorMessage(error), true));
+  });
+  els.testPlan.addEventListener('change', () => {
+    if (els.testPlan.value === 'single') {
+      els.iterations.value = '30';
+      els.testId.value = 'single-profile';
+    } else {
+      els.iterations.value = '3';
+      els.testId.value = `${els.testPlan.value}-root-cause-suite`;
+    }
   });
   els.clearResults.addEventListener('click', async () => {
     if (!window.confirm('Delete all saved repro results from this browser?')) {

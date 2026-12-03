@@ -58,10 +58,15 @@
     'codec',
     'deviceModel',
     'elementLifecycle',
+    'globalRunOrdinal',
     'gpu',
     'mediaMode',
     'osName',
     'osVersion',
+    'profileFlags',
+    'profileId',
+    'profileOrder',
+    'blockNumber',
     'publisherCodec',
     'publisherInsertDefaultUI',
     'publisherResolution',
@@ -287,6 +292,7 @@
 
   window.createOTVideoDiagnostics = ({
     consoleLogging = false,
+    errorTriggeredStats = true,
     frameMonitoring = true,
     rtcStatsPolling = false,
     runMetadata = {},
@@ -486,6 +492,30 @@
       cleanup.push(target.stopFrameMonitor);
     };
 
+    const recordErrorCohort = (triggerTarget, triggerSequence, waitMs) => {
+      const targetSnapshots = [];
+      targets.forEach((target) => {
+        if (target.element?.srcObject && target.element.srcObject !== target.stream) {
+          monitorStream(target, target.element.srcObject);
+        }
+        targetSnapshots.push({
+          element: elementSnapshot(target.element, target.frameState, target.elementId),
+          label: target.label,
+          stream: streamSnapshot(target.stream),
+        });
+        if (errorTriggeredStats && [0, 1000, 3000].includes(waitMs)) {
+          pollStats(target);
+          pollRtcStats(target);
+        }
+      });
+      record('error.cohortSnapshot', 'global', {
+        targetSnapshots,
+        triggerLabel: triggerTarget.label,
+        triggerSequence,
+        waitMs,
+      });
+    };
+
     const monitorElement = (target, element) => {
       if (target.element === element) {
         return;
@@ -514,12 +544,17 @@
             frameState.errorAt = eventRecord.performanceMs;
             frameState.errorSequence = eventRecord.sequence;
             frameState.firstFrameAfterErrorAt = undefined;
-            [0, 100, 1000].forEach((wait) => {
-              const timeoutId = window.setTimeout(() => record('snapshot', target.label, {
+            const captureAfterError = (wait) => {
+              record('snapshot', target.label, {
                 element: elementSnapshot(element, frameState, elementId),
                 reason: `element.error+${wait}ms`,
                 stream: streamSnapshot(element.srcObject),
-              }), wait);
+              });
+              recordErrorCohort(target, eventRecord.sequence, wait);
+            };
+            captureAfterError(0);
+            [100, 1000, 2000, 3000].forEach((wait) => {
+              const timeoutId = window.setTimeout(() => captureAfterError(wait), wait);
               elementCleanup.push(() => window.clearTimeout(timeoutId));
             });
           }
@@ -920,6 +955,7 @@
 
     record('configuration', 'global', {
       consoleLogging,
+      errorTriggeredStats,
       frameMonitoring,
       helperVersion: HELPER_VERSION,
       rtcStatsPolling,

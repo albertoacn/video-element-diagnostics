@@ -27,11 +27,19 @@ export default [
         OT: 'readonly',
         createOTVideoDiagnostics: 'readonly',
       },
-      sourceType: 'script',
+      sourceType: 'module',
     },
     rules: {
       'no-alert': 'off',
       'no-console': 'off',
+    },
+  },
+  {
+    files: ['test/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      globals: globals.node,
+      sourceType: 'module',
     },
   },
 ];

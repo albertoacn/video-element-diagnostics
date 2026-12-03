@@ -10,8 +10,9 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "dev": "node --watch --env-file-if-exists=.env server.js",
-    "lint": "eslint server.js public",
-    "validate": "yarn lint && node --check server.js && node --check public/app.js && node --check public/video-element-diagnostics.js"
+    "lint": "eslint server.js public test",
+    "test": "node --test",
+    "validate": "yarn lint && yarn test && node --check server.js && node --check public/app.js && node --check public/suite-analysis.js && node --check public/video-element-diagnostics.js"
   },
   "dependencies": {
     "express": "5.3.0",

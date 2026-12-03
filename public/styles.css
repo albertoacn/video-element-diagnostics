@@ -32,8 +32,13 @@ p {
   margin-top: 0;
 }
 
-header p {
+header p,
+.hint {
   color: #8b949e;
+}
+
+.hint {
+  font-size: 13px;
 }
 
 .panel,

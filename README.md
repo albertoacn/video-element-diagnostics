@@ -51,12 +51,63 @@ The default URL is:
 http://localhost:8080
 ```
 
-Localhost is suitable for desktop development. Android must access the app through HTTPS. Use either:
+### Create a local HTTPS certificate on macOS
 
-- an HTTPS staging deployment or reverse proxy; or
-- `HTTPS_KEY_PATH` and `HTTPS_CERT_PATH` with a certificate trusted by the Android device.
+Follow these steps once to use `https://localhost:8080` without a browser certificate
+warning.
 
-A temporary trusted HTTPS tunnel can also be used. Do not expose this diagnostic server publicly without `REPRO_ACCESS_KEY` and normal network access controls.
+1. Open Terminal and change to the application folder:
+
+   ```bash
+   cd video-element-diagnostics
+   ```
+
+2. Install `mkcert`, then add its local certificate authority to the Mac:
+
+   ```bash
+   brew install mkcert
+   mkcert -install
+   ```
+
+   If `brew` is not available, install Homebrew from <https://brew.sh> first. The Mac may
+   ask for your login password. Terminal does not show characters while you type the
+   password.
+
+3. Create a certificate and private key for localhost:
+
+   ```bash
+   mkdir -p certs
+   mkcert \
+     -key-file certs/localhost-key.pem \
+     -cert-file certs/localhost-cert.pem \
+     localhost 127.0.0.1 ::1
+   ```
+
+4. Open `.env` and replace its `HOST` and HTTPS settings with:
+
+   ```dotenv
+   HOST=::
+   PORT=8080
+   HTTPS_KEY_PATH=./certs/localhost-key.pem
+   HTTPS_CERT_PATH=./certs/localhost-cert.pem
+   ```
+
+5. Start the application:
+
+   ```bash
+   corepack yarn start
+   ```
+
+6. Open <https://localhost:8080> in the browser.
+
+The `certs/` folder is excluded from Git. Do not share or commit
+`certs/localhost-key.pem`.
+
+This localhost certificate is trusted only on the Mac where `mkcert -install` was run.
+On an Android phone, `localhost` means the phone itself, not the Mac. Android testing
+requires an HTTPS staging deployment, a trusted HTTPS tunnel, or a certificate for the
+Mac's network address that is also trusted by the Android device. Do not expose this
+application publicly without `REPRO_ACCESS_KEY` and normal network access controls.
 
 ## Run with server-generated credentials
 
@@ -102,20 +153,60 @@ Every default DUT iteration:
 9. stores the complete iteration in IndexedDB; and
 10. waits for the configured gap before repeating.
 
-The default is 30 iterations with ten seconds of active observation and a 1.5-second inter-iteration gap.
+The default is the randomized **Root-cause topology suite**, with three complete blocks. Each block runs:
+
+- T0 Publisher only;
+- T1 Subscriber with audio/video disabled;
+- T2 Subscriber video only;
+- T2A Subscriber audio only; and
+- T3 Subscriber audio and video.
+
+The suite disables plain controls and continuous stats so the primary incidence comparison does not add media players or polling load. On a raw element error, it captures atomic element/track snapshots plus public and raw RTC stats at 0, 1, and 3 seconds.
 
 Recommended first run:
 
 ```text
-Iterations: 10
+Test plan: Root-cause topology suite
+Runs per profile: 3
 Active time: 10000 ms
-Gap: 1500 ms
-Plain control: Video track only
-insertDefaultUI: enabled
-Frame monitoring: enabled
-SDK stats polling: enabled
-Raw RTC stats polling: disabled
+Gap: 5000 ms
+insertDefaultUI: match the known reproduction
+Auto-upload: enabled
 ```
+
+Increase to at least 12 valid runs per profile for a strong contrast. Continue equally across profiles until every trigger profile needed by the candidate deduction has ten decode-error iterations, or until each profile reaches 30 runs.
+
+The **Initial Subscriber prebuffer suite** runs three same-build profiles:
+
+- M0 stock initial temporary player plus black-frame sampling;
+- M1 initial prebuffer disabled, while transition prebuffer remains; and
+- M2 initial temporary player retained with black-frame sampling disabled.
+
+M1 and M2 require a diagnostic SDK build supporting the private `_disableInitialVideoBuffer` and `_disableVideoBufferFrameSampling` Subscriber options. The options are included in the accompanying SDK source changes. Do not compare unrelated SDK releases for this causal contrast.
+
+After every suite, the app stores and uploads a `suite-analysis` result containing per-profile rates, 2×2 comparison tables, two-sided Fisher exact p-values, and automatic deductions.
+
+### Automatic deduction threshold
+
+The analyzer counts an iteration only when the profile was applied, Publisher/Subscriber setup was valid, and teardown left no bound video element. A profile comparison is **strong** only when all of these conditions hold:
+
+- both profiles have at least 12 eligible iterations;
+- the proposed trigger profile has at least ten decode-error iterations;
+- the lower-risk control profile's decode-error rate is at most 25% of the trigger profile's rate; and
+- a two-sided Fisher exact test gives `p < 0.05`.
+
+The stored `controlToTriggerRiskRatio` is `control rate / trigger rate`. Every comparison records the eligible error/non-error counts and which acceptance conditions passed. A three-block pilot can confirm that the setup works, but it cannot produce a causal deduction under these rules.
+
+Topology deductions require the strong nested contrasts that isolate one addition:
+
+- `SUBSCRIBER_OBJECT_REQUIRED`: T0→T1;
+- `INCOMING_VIDEO_REQUIRED`: T0→T2, T1→T2, and T2A→T3;
+- `SUBSCRIBER_AUDIO_SUFFICIENT`: T0→T2A, T1→T2A, and T2→T3; and
+- `COMBINED_AUDIO_VIDEO_REQUIRED`: T0→T3, T1→T3, T2→T3, and T2A→T3.
+
+For prebuffer analysis, M1→M0 identifies the initial-prebuffer component. M1→M2 attributes the trigger to the temporary player when M2→M0 is not also strong. M2→M0 attributes it to black-frame sampling when M1→M2 is not also strong. If the sample size, effect size, error count, significance, or predefined causal pattern is missing, the analyzer reports `INSUFFICIENT_OR_NO_IDENTIFIED_PROFILE_EFFECT` and preserves the comparison data for review.
+
+Use **Single configured profile** for exact-track controls and targeted follow-up runs.
 
 ## Plain control modes
 

@@ -53,10 +53,19 @@
 
     <section class="panel">
       <h2>Repeat settings</h2>
+      <p class="hint">Root-cause suites randomize controlled profiles and override probe, media, and continuous-stat settings. Single profile uses the controls below directly.</p>
       <div class="form-grid">
         <label>
-          Iterations
-          <input id="iterations" type="number" min="1" max="100" value="30">
+          Test plan
+          <select id="test-plan">
+            <option value="topology" selected>Root-cause topology suite (T0–T3 + audio-only)</option>
+            <option value="prebuffer">Initial Subscriber prebuffer suite (M0–M2)</option>
+            <option value="single">Single configured profile</option>
+          </select>
+        </label>
+        <label>
+          Iterations / runs per profile
+          <input id="iterations" type="number" min="1" max="100" value="3">
         </label>
         <label>
           Active time per iteration (ms)
@@ -64,7 +73,7 @@
         </label>
         <label>
           Gap between iterations (ms)
-          <input id="gap-ms" type="number" min="0" max="30000" step="250" value="1500">
+          <input id="gap-ms" type="number" min="0" max="30000" step="250" value="5000">
         </label>
         <label>
           Device model
@@ -85,7 +94,7 @@
         </label>
         <label>
           Test ID
-          <input id="test-id" value="standalone-full-cycle" autocomplete="off">
+          <input id="test-id" value="root-cause-suite" autocomplete="off">
         </label>
       </div>
       <div class="checks">
@@ -111,6 +120,7 @@
       <button id="clear-results" class="danger">Clear saved results</button>
       <div class="status-row">
         <strong id="status">Idle</strong>
+        <span>Profile: <b id="profile">single</b></span>
         <span>Iteration: <b id="iteration">0</b></span>
         <span>Raw errors: <b id="raw-errors">0</b></span>
         <span>1500/1501: <b id="exceptions">0</b></span>
@@ -144,6 +154,6 @@
   </main>
 
   <script src="./video-element-diagnostics.js"></script>
-  <script src="./app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

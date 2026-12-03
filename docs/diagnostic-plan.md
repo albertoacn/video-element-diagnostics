@@ -28,8 +28,11 @@ video-element-diagnostics/
 ├── public/
 │   ├── index.html
 │   ├── app.js
+│   ├── suite-analysis.js
 │   ├── styles.css
 │   └── video-element-diagnostics.js
+├── test/
+│   └── suite-analysis.test.js
 └── README.md
 ```
 
@@ -162,16 +165,68 @@ Pass this metadata through the `runMetadata` object shown above. Unknown keys an
 
 Use the same device, account, call shape, and browser version for paired A/B runs.
 
+## Automated root-cause suites
+
+The application now implements two randomized, block-based suites.
+
+### Topology suite
+
+Each block runs all five profiles in random order:
+
+| ID | Subscriber | Audio | Video | Isolated addition |
+|---|---:|---:|---:|---|
+| T0 | No | — | — | Publisher-only baseline |
+| T1 | Yes | No | No | Subscriber object and lifecycle |
+| T2 | Yes | No | Yes | Incoming video, decoder, and initial video bind |
+| T2A | Yes | Yes | No | Incoming audio only |
+| T3 | Yes | Yes | Yes | Combined Subscriber audio/video |
+
+The app automatically reports `SUBSCRIBER_OBJECT_REQUIRED`, `INCOMING_VIDEO_REQUIRED`, `SUBSCRIBER_AUDIO_SUFFICIENT`, or `COMBINED_AUDIO_VIDEO_REQUIRED` when the corresponding protected and triggering profiles have enough evidence.
+
+### Initial-prebuffer suite
+
+Use one diagnostic SDK build from the same revision for all profiles:
+
+| ID | Initial temporary player | Black-frame sampling |
+|---|---:|---:|
+| M0 | Yes | Yes |
+| M1 | No | No |
+| M2 | Yes | No |
+
+M1 sets `_disableInitialVideoBuffer`; M2 sets `_disableVideoBufferFrameSampling`. The SDK changes preserve transition prebuffering. The app reports `INITIAL_PREBUFFER_COMPONENT`, `TEMP_PLAYER_SUFFICIENT`, or `BLACK_FRAME_SAMPLING_REQUIRED` when profile rates support those deductions.
+
+Primary suite profiles disable plain controls and continuous stats to avoid adding media players or polling load. Raw errors trigger atomic all-element snapshots and public/raw RTC stats at 0, 1, and 3 seconds.
+
+Every suite stores and uploads a machine-readable `suite-analysis` result with per-profile incidence, setup and teardown exclusions, 2×2 comparison tables, control-to-trigger risk ratios, two-sided Fisher exact p-values, and deductions.
+
+### Deduction acceptance rules
+
+Only iterations with an applied profile, valid media setup, and clean teardown enter the incidence denominator. A comparison is strong only if both profiles have at least 12 eligible iterations, the trigger has at least ten decode-error iterations, the control rate is no more than one quarter of the trigger rate, and the two-sided Fisher exact result is `p < 0.05`.
+
+The topology analyzer requires all nested strong contrasts needed to isolate the addition:
+
+| Deduction | Required control→trigger contrasts |
+|---|---|
+| `SUBSCRIBER_OBJECT_REQUIRED` | T0→T1 |
+| `INCOMING_VIDEO_REQUIRED` | T0→T2, T1→T2, T2A→T3 |
+| `SUBSCRIBER_AUDIO_SUFFICIENT` | T0→T2A, T1→T2A, T2→T3 |
+| `COMBINED_AUDIO_VIDEO_REQUIRED` | T0→T3, T1→T3, T2→T3, T2A→T3 |
+
+For prebuffer analysis, a strong M1→M0 contrast establishes `INITIAL_PREBUFFER_COMPONENT`. A strong M1→M2 contrast establishes `TEMP_PLAYER_SUFFICIENT` only when M2→M0 is not also strong. A strong M2→M0 contrast establishes `BLACK_FRAME_SAMPLING_REQUIRED` only when M1→M2 is not also strong. This prevents a graded or ambiguous M2 result from receiving a more specific component label.
+
+A pilot or any result that fails a sample-size, trigger-count, effect-size, significance, or causal-pattern condition is reported as `INSUFFICIENT_OR_NO_IDENTIFIED_PROFILE_EFFECT`. The stored comparisons remain available for review; the fallback is not evidence that the profiles are equivalent.
+
 ## Staged execution and stopping rules
 
 Do not execute every test unconditionally.
 
-1. Run D00 to verify that instrumentation does not materially change incidence.
-2. Run D01 until three failures are captured, or for a maximum of ten calls.
-3. Select only the D02/D03 branches indicated by D01. Start with three calls per branch.
-4. Run D04 once per failed element type. Reset only one SDK element in each call.
-5. Run D05 for a maximum of 30 patched calls, stopping after at least ten raw decode errors have exercised recovery.
-6. Run Tier 2 only when Tier 1 points to that trigger category.
+1. Run the topology suite for three blocks as a pilot.
+2. If a candidate triggering pattern reproduces, increase equally across profiles to at least 12 valid iterations. Continue until every trigger profile needed by that deduction has ten failure iterations or each profile reaches 30.
+3. If incoming video is required, run the same-revision initial-prebuffer suite.
+4. Run D00 only if instrumentation appears to change incidence or timing.
+5. Use D02/D03 exact-track controls only after the topology/prebuffer boundary is known. Add one plain control per run.
+6. Run D04 once per failed element type. Reset only one SDK element per call.
+7. Run D05 for a maximum of 30 patched calls, stopping after at least ten raw decode errors exercise recovery.
 
 For D05, report both:
 
