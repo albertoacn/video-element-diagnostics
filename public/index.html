@@ -97,6 +97,7 @@
         <label><input id="frame-monitoring" type="checkbox" checked> Frame monitoring</label>
         <label><input id="stats-polling" type="checkbox" checked> SDK stats polling</label>
         <label><input id="rtc-stats-polling" type="checkbox"> Raw RTC stats polling</label>
+        <label><input id="auto-upload" type="checkbox" checked> Auto-upload completed iterations</label>
       </div>
     </section>
 
@@ -104,8 +105,9 @@
       <button id="start" class="primary">Start</button>
       <button id="stop" disabled>Stop after current iteration</button>
       <button id="save-current" disabled>Checkpoint current diagnostics</button>
-      <button id="download-results">Download saved results</button>
-      <button id="upload-results">Upload saved results</button>
+      <button id="download-results">Download local results</button>
+      <button id="upload-results">Upload local results</button>
+      <button id="download-server-results">Download server results</button>
       <button id="clear-results" class="danger">Clear saved results</button>
       <div class="status-row">
         <strong id="status">Idle</strong>

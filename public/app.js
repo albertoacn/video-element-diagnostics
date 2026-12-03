@@ -8,9 +8,11 @@
   const els = {
     activeMs: byId('active-ms'),
     apiKey: byId('api-key'),
+    autoUpload: byId('auto-upload'),
     clearResults: byId('clear-results'),
     deviceModel: byId('device-model'),
     downloadResults: byId('download-results'),
+    downloadServerResults: byId('download-server-results'),
     exceptions: byId('exceptions'),
     frameMonitoring: byId('frame-monitoring'),
     gapMs: byId('gap-ms'),
@@ -109,6 +111,12 @@
     return payload;
   };
 
+  const uploadPayload = payload => apiRequest('/api/results', {
+    body: JSON.stringify(payload),
+    headers: { 'content-type': 'application/json' },
+    method: 'POST',
+  });
+
   const sanitizeSdkUrl = (value) => {
     try {
       const url = new URL(value, window.location.href);
@@ -167,6 +175,7 @@
   const readConfig = () => ({
     activeMs: Number(els.activeMs.value),
     apiKey: els.apiKey.value.trim(),
+    autoUpload: els.autoUpload.checked,
     deviceModel: els.deviceModel.value.trim(),
     frameMonitoring: els.frameMonitoring.checked,
     gapMs: Number(els.gapMs.value),
@@ -189,6 +198,7 @@
 
   const safeConfig = config => ({
     activeMs: config.activeMs,
+    autoUpload: config.autoUpload,
     deviceModel: config.deviceModel,
     frameMonitoring: config.frameMonitoring,
     gapMs: config.gapMs,
@@ -603,14 +613,28 @@
     summary.firstFrameAfterErrorRecords = records
       .filter(record => record.type === 'element.firstFrameAfterError').length;
     summary.finishedAt = new Date().toISOString();
-    await saveResult({
+    const storedResult = {
       appVersion: APP_VERSION,
       config: safeConfig(config),
       diagnosticData,
       savedAt: new Date().toISOString(),
       summary,
-    });
+    };
+    await saveResult(storedResult);
     await refreshSavedCount();
+
+    if (config.autoUpload) {
+      try {
+        const upload = await uploadPayload({
+          appVersion: APP_VERSION,
+          exportedAt: new Date().toISOString(),
+          results: [storedResult],
+        });
+        log(`Auto-uploaded iteration ${summary.iteration}. Diagnostic ID: ${upload.id}`);
+      } catch (error) {
+        log(`Auto-upload failed; local checkpoint retained: ${errorMessage(error)}`, true);
+      }
+    }
   };
 
   const runIteration = async (config, iteration, remoteStream) => {
@@ -839,19 +863,27 @@
     await useServerSession();
   };
 
+  const downloadJson = (payload, filename) => {
+    const blob = new window.Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    });
+    const url = window.URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.download = filename;
+    anchor.href = url;
+    anchor.click();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 30000);
+  };
+
   const uploadResults = async () => {
     const results = await getResults();
     if (!results.length) {
       throw new Error('No saved results');
     }
-    const result = await apiRequest('/api/results', {
-      body: JSON.stringify({
-        appVersion: APP_VERSION,
-        exportedAt: new Date().toISOString(),
-        results,
-      }),
-      headers: { 'content-type': 'application/json' },
-      method: 'POST',
+    const result = await uploadPayload({
+      appVersion: APP_VERSION,
+      exportedAt: new Date().toISOString(),
+      results,
     });
     log(`Uploaded ${results.length} result(s). Diagnostic ID: ${result.id}`);
     return result.id;
@@ -862,19 +894,18 @@
     if (!results.length) {
       throw new Error('No saved results');
     }
-    const payload = {
+    downloadJson({
       appVersion: APP_VERSION,
       exportedAt: new Date().toISOString(),
       results,
-    };
-    const blob = new window.Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = window.URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.download = `video-element-diagnostics-${Date.now()}.json`;
-    anchor.href = url;
-    anchor.click();
-    window.setTimeout(() => window.URL.revokeObjectURL(url), 30000);
-    log(`Download requested for ${results.length} saved result(s)`);
+    }, `video-element-diagnostics-${Date.now()}.json`);
+    log(`Local download requested for ${results.length} saved result(s)`);
+  };
+
+  const downloadServerResults = async () => {
+    const payload = await apiRequest('/api/results/export');
+    downloadJson(payload, `video-element-diagnostics-server-${Date.now()}.json`);
+    log(`Server download requested for ${payload.results?.length || 0} result(s)`);
   };
 
   const checkpointCurrent = async () => {
@@ -980,6 +1011,9 @@
   });
   els.uploadResults.addEventListener('click', () => {
     uploadResults().catch(error => log(errorMessage(error), true));
+  });
+  els.downloadServerResults.addEventListener('click', () => {
+    downloadServerResults().catch(error => log(errorMessage(error), true));
   });
   els.useServerSession.addEventListener('click', () => {
     useServerSession().catch(error => log(errorMessage(error), true));

@@ -145,11 +145,16 @@ Every completed iteration is committed to IndexedDB before the next begins. Comp
 The UI provides:
 
 - **Checkpoint current diagnostics**
-- **Download saved results**
-- **Upload saved results**
+- **Download local results**
+- **Upload local results**
+- **Download server results**
 - **Clear saved results**
 
-Android Chrome downloads JSON to the Files app's **Downloads** directory. Uploads are written under `RESULTS_DIR` with restrictive file permissions and return a short diagnostic ID.
+Completed DUT iterations are auto-uploaded by default after media teardown, so upload traffic cannot affect the active reproduction interval. If upload fails, the IndexedDB checkpoint remains on Android and can be uploaded manually later.
+
+The persistent-peer desktop tab can use **Download server results** to retrieve all Android uploads as one JSON file. It cannot read Android IndexedDB directly; server upload is the synchronization mechanism.
+
+Android Chrome downloads local JSON to the Files app's **Downloads** directory. Server uploads are written under `RESULTS_DIR` with restrictive file permissions and return a short diagnostic ID.
 
 List uploaded results:
 

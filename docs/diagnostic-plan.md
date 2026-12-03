@@ -44,7 +44,7 @@ It does not require access to the affected application's source code. Configure 
 5. Start the repeated test and grant camera and microphone permissions.
 6. The DUT repeatedly creates a new Publisher and Subscriber, observes both SDK elements and optional same-track plain controls, tears them down, and checkpoints the iteration.
 7. Tap **Stop after current iteration** when enough failures have been captured.
-8. Tap **Upload saved results** or **Download saved results** and share the diagnostic ID or JSON.
+8. Tap **Upload local results** if auto-upload was disabled or failed. The persistent-peer desktop tab can then tap **Download server results** to retrieve all Android evidence. The desktop cannot read Android IndexedDB directly.
 
 Every completed iteration is stored in IndexedDB before the next begins, so completed evidence survives a page reload or browser restart. The currently active iteration can be saved with **Checkpoint current diagnostics**.
 
