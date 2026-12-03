@@ -1,0 +1,25 @@
+{
+  "name": "video-element-diagnostics",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone repeated OpenTok Publisher and Subscriber video-element diagnostic app",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --watch --env-file-if-exists=.env server.js",
+    "lint": "eslint server.js public",
+    "validate": "yarn lint && node --check server.js && node --check public/app.js && node --check public/video-element-diagnostics.js"
+  },
+  "dependencies": {
+    "express": "5.3.0",
+    "opentok": "2.24.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0"
+  }
+}

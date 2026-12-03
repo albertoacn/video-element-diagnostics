@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>OpenTok Video Element Diagnostics</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header>
+    <h1>OpenTok Video Element Diagnostics</h1>
+    <p>Repeated Publisher + Subscriber element testing with persistent diagnostics.</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Session</h2>
+      <div class="form-grid">
+        <label>
+          SDK URL
+          <input id="sdk-url" value="https://static.opentok.com/v2/js/opentok.min.js" autocomplete="off">
+        </label>
+        <label>
+          Role
+          <select id="role">
+            <option value="dut">Android device under test</option>
+            <option value="peer">Persistent remote peer</option>
+          </select>
+        </label>
+        <label>
+          API key
+          <input id="api-key" inputmode="numeric" autocomplete="off">
+        </label>
+        <label>
+          Session ID
+          <textarea id="session-id" rows="2" autocomplete="off"></textarea>
+        </label>
+        <label class="wide">
+          Token
+          <textarea id="token" rows="3" autocomplete="off"></textarea>
+        </label>
+        <label>
+          Server access key (optional)
+          <input id="server-access-key" type="password" autocomplete="off">
+        </label>
+      </div>
+      <div class="inline-actions">
+        <button id="use-server-session" type="button">Use server-generated session</button>
+        <button id="reset-server-session" type="button">Reset server session</button>
+        <span id="server-session-status">Manual credentials</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Repeat settings</h2>
+      <div class="form-grid">
+        <label>
+          Iterations
+          <input id="iterations" type="number" min="1" max="100" value="30">
+        </label>
+        <label>
+          Active time per iteration (ms)
+          <input id="active-ms" type="number" min="3000" max="60000" step="500" value="10000">
+        </label>
+        <label>
+          Gap between iterations (ms)
+          <input id="gap-ms" type="number" min="0" max="30000" step="250" value="1500">
+        </label>
+        <label>
+          Device model
+          <input id="device-model" placeholder="Samsung S23" autocomplete="off">
+        </label>
+        <label>
+          GPU
+          <input id="gpu" placeholder="Adreno 740" autocomplete="off">
+        </label>
+        <label>
+          Same-track control video
+          <select id="probe-mode">
+            <option value="video-only">Video track only</option>
+            <option value="same-stream">Exact same MediaStream</option>
+            <option value="copied-full-stream">New stream with same audio/video tracks</option>
+            <option value="none">Disabled</option>
+          </select>
+        </label>
+        <label>
+          Test ID
+          <input id="test-id" value="standalone-full-cycle" autocomplete="off">
+        </label>
+      </div>
+      <div class="checks">
+        <label><input id="publish-audio" type="checkbox" checked> Publish audio</label>
+        <label><input id="publish-video" type="checkbox" checked> Publish video</label>
+        <label><input id="subscribe-audio" type="checkbox" checked> Subscribe to audio</label>
+        <label><input id="subscribe-video" type="checkbox" checked> Subscribe to video</label>
+        <label><input id="insert-default-ui" type="checkbox" checked> insertDefaultUI</label>
+        <label><input id="frame-monitoring" type="checkbox" checked> Frame monitoring</label>
+        <label><input id="stats-polling" type="checkbox" checked> SDK stats polling</label>
+        <label><input id="rtc-stats-polling" type="checkbox"> Raw RTC stats polling</label>
+      </div>
+    </section>
+
+    <section class="panel controls">
+      <button id="start" class="primary">Start</button>
+      <button id="stop" disabled>Stop after current iteration</button>
+      <button id="save-current" disabled>Checkpoint current diagnostics</button>
+      <button id="download-results">Download saved results</button>
+      <button id="upload-results">Upload saved results</button>
+      <button id="clear-results" class="danger">Clear saved results</button>
+      <div class="status-row">
+        <strong id="status">Idle</strong>
+        <span>Iteration: <b id="iteration">0</b></span>
+        <span>Raw errors: <b id="raw-errors">0</b></span>
+        <span>1500/1501: <b id="exceptions">0</b></span>
+        <span>Saved: <b id="saved-count">0</b></span>
+      </div>
+    </section>
+
+    <section class="video-grid">
+      <article class="video-card">
+        <h3>SDK Publisher element</h3>
+        <div id="sdk-publisher" class="video-slot"></div>
+      </article>
+      <article class="video-card">
+        <h3>Plain Publisher control</h3>
+        <div id="plain-publisher" class="video-slot"></div>
+      </article>
+      <article class="video-card">
+        <h3>SDK Subscriber element</h3>
+        <div id="sdk-subscriber" class="video-slot"></div>
+      </article>
+      <article class="video-card">
+        <h3>Plain Subscriber control</h3>
+        <div id="plain-subscriber" class="video-slot"></div>
+      </article>
+    </section>
+
+    <section class="panel">
+      <h2>Run log</h2>
+      <pre id="log"></pre>
+    </section>
+  </main>
+
+  <script src="./video-element-diagnostics.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
