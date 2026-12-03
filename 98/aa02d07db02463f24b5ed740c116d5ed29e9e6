@@ -1,0 +1,30 @@
+public/index.html
+  s_f9b8f1ebbd3c4b::t_382529460eb02d 100
+  s_f9b8f1ebbd3c4b::t_ad1359cc88cb43 108-110
+docs/diagnostic-plan.md
+  s_f9b8f1ebbd3c4b::t_69e8f8b132b855 47
+README.md
+  s_f9b8f1ebbd3c4b::t_a08fbc8dca35c5 148-150,153-157
+public/app.js
+  s_f9b8f1ebbd3c4b::t_3765888b3e24dd 11,15,178
+  s_f9b8f1ebbd3c4b::t_0a6421ceee52d0 866-877,883-886,897,901-908
+  s_f9b8f1ebbd3c4b::t_c080c1b4c37c97 1015-1017
+  s_f9b8f1ebbd3c4b::t_4fce96f28871d1 616,622-623,625-637
+  s_f9b8f1ebbd3c4b::t_79c50f1cd782f5 114-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "98aa02d07db02463f24b5ed740c116d5ed29e9e6",
+  "prompts": {},
+  "sessions": {
+    "s_f9b8f1ebbd3c4b": {
+      "agent_id": {
+        "tool": "kiro",
+        "id": "sess_b60aca75-63d8-4b03-8c5a-7a4874bd6f0f",
+        "model": "auto"
+      },
+      "human_author": "albertoacn <alberto@tokbox.com>"
+    }
+  }
+}
