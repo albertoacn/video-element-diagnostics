@@ -1,0 +1,38 @@
+package.json
+  s_f9b8f1ebbd3c4b::t_2a2cbf48a35eec 14
+  s_f9b8f1ebbd3c4b::t_88f40560285276 6-13,15,19-23
+  s_f9b8f1ebbd3c4b::t_e3a9bb1aeaaadb 3-5
+  s_f9b8f1ebbd3c4b::t_1bef1af35b3c42 16-18
+  s_f9b8f1ebbd3c4b::t_a51d81b64d9b8c 24-25
+eslint.config.js
+  s_f9b8f1ebbd3c4b::t_9b7d60f32f7fc1 1-17,19-37
+  s_f9b8f1ebbd3c4b::t_f87ab171d7ff9d 18
+public/video-element-diagnostics.js
+  s_f9b8f1ebbd3c4b::t_718059b1badee9 384
+  s_f9b8f1ebbd3c4b::t_76c5793f5e138e 381-383
+  s_f9b8f1ebbd3c4b::t_c4e35729378c0e 385-387
+public/app.js
+  s_f9b8f1ebbd3c4b::t_f825bc409de7c8 700
+  s_f9b8f1ebbd3c4b::t_4df074773f2b20 697-699
+  s_f9b8f1ebbd3c4b::t_6de320aafec718 701-703
+server.js
+  s_f9b8f1ebbd3c4b::t_c043e4a403fcd5 226-241
+  s_f9b8f1ebbd3c4b::t_336549f42653d9 223-225
+  s_f9b8f1ebbd3c4b::t_623a1cb76f1022 242-244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8598795b09320d27284f5750f0b8011456c5f635",
+  "prompts": {},
+  "sessions": {
+    "s_f9b8f1ebbd3c4b": {
+      "agent_id": {
+        "tool": "kiro",
+        "id": "sess_b60aca75-63d8-4b03-8c5a-7a4874bd6f0f",
+        "model": "auto"
+      },
+      "human_author": "albertoacn <alberto@tokbox.com>"
+    }
+  }
+}
