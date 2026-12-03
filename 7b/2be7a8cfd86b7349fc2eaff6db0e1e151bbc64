@@ -1,0 +1,102 @@
+public/index.html
+  s_f9b8f1ebbd3c4b::t_bf7bc2f8b5161a 56
+  s_f9b8f1ebbd3c4b::t_a861970cc73195 123
+  s_f9b8f1ebbd3c4b::t_d20b6d003c51b7 59-60,62,64-67
+  s_f9b8f1ebbd3c4b::t_a22f67c82ba205 157
+  s_f9b8f1ebbd3c4b::t_ad374c7d3907d1 76
+  s_f9b8f1ebbd3c4b::t_612b6d05165ec7 61,63,68,97
+eslint.config.js
+  s_f9b8f1ebbd3c4b::t_b30d41351f9a65 30,37-42
+  s_f9b8f1ebbd3c4b::t_bd52a01030cfe5 43-44
+docs/diagnostic-plan.md
+  s_f9b8f1ebbd3c4b::t_850796b2b92d14 200-217
+  s_f9b8f1ebbd3c4b::t_109e52893c0d98 224
+  s_f9b8f1ebbd3c4b::t_39eeec3cbb5e88 223,225-229
+  s_f9b8f1ebbd3c4b::t_544a5fe777a137 168-199,218
+public/styles.css
+  s_f9b8f1ebbd3c4b::t_529b5c49429fd0 35-36,40-41
+  s_f9b8f1ebbd3c4b::t_0afcb062985d5c 42-43
+public/video-element-diagnostics.js
+  s_f9b8f1ebbd3c4b::t_ef9767eea1686c 61,66-69
+  s_f9b8f1ebbd3c4b::t_93a3ae305236cb 547-548,552-557
+  s_f9b8f1ebbd3c4b::t_c3c44dc052dd6f 958
+  s_f9b8f1ebbd3c4b::t_810e2c24bda65d 495-506,509-518
+  s_f9b8f1ebbd3c4b::t_c94f39500851a9 295
+  s_f9b8f1ebbd3c4b::t_0429d13602fde7 507-508
+README.md
+  s_f9b8f1ebbd3c4b::t_cb26524e9f924d 187-207
+  s_0522cc6f16ab7e::t_419f4a682d1843 54,56-57,59-110
+  s_f9b8f1ebbd3c4b::t_ee9006e091b6bb 156-164,169-170,172-174,178-186,208-209
+  s_f9b8f1ebbd3c4b::t_8b1e8e58120396 177
+  s_f9b8f1ebbd3c4b::t_e5e78b6043dc02 210
+.gitignore
+  s_0522cc6f16ab7e::t_283b1e4d7fbed7 2
+public/suite-analysis.js
+  s_f9b8f1ebbd3c4b::t_84f905926984e8 1-286
+package.json
+  s_f9b8f1ebbd3c4b::t_9a20f5d421effc 13-15
+public/app.js
+  s_f9b8f1ebbd3c4b::t_6c5d12d09fe518 792-798,801-811,815-816
+  s_f9b8f1ebbd3c4b::t_c8a30628d160b8 837-843
+  s_f9b8f1ebbd3c4b::t_2c17551e25deae 893
+  s_f9b8f1ebbd3c4b::t_4bf381ce1a0310 1096,1100-1102,1104,1106
+  s_f9b8f1ebbd3c4b::t_6dbb181ab1dc58 924,1097-1099
+  s_f9b8f1ebbd3c4b::t_27eeb63a09c0e5 1047-1050,1054-1062,1066-1091
+  s_f9b8f1ebbd3c4b::t_e5ad8d488f1ed8 932-933
+  s_f9b8f1ebbd3c4b::t_ecd0456109c04b 1108
+  s_f9b8f1ebbd3c4b::t_51f0568133d1ad 9-57
+  s_f9b8f1ebbd3c4b::t_e132ca83a04508 1042
+  s_f9b8f1ebbd3c4b::t_6142a02baa9223 296-342
+  s_f9b8f1ebbd3c4b::t_0c5f178164053f 565-566
+  s_f9b8f1ebbd3c4b::t_166a46e09a791c 958-962,964
+  s_f9b8f1ebbd3c4b::t_e60d5c13a32018 865,1400-1408
+  s_f9b8f1ebbd3c4b::t_ca724b57a8f8a2 249,279
+  s_f9b8f1ebbd3c4b::t_109ce02c983da5 761
+  s_f9b8f1ebbd3c4b::t_6ed17d8f54c6b7 78,99
+  s_f9b8f1ebbd3c4b::t_7508ee28cfbcea 723,726,729-734
+  s_f9b8f1ebbd3c4b::t_3224301acc8e12 752-753,758-760
+  s_f9b8f1ebbd3c4b::t_0ea99eb84ebfc9 256,258-259,263
+  s_f9b8f1ebbd3c4b::t_ef81fa03232e78 849-860,869-870,876-880
+  s_f9b8f1ebbd3c4b::t_0e98cda87ff0ae 1336-1343
+  s_f9b8f1ebbd3c4b::t_095c97c0de10ab 1-2,4
+  s_f9b8f1ebbd3c4b::t_8a6b86edab13af 799-800,812-814,817-836,844-848,861,866-868,871-875,881-887
+  s_f9b8f1ebbd3c4b::t_d74e64cb708ca5 1011-1021
+  s_f9b8f1ebbd3c4b::t_3d54e0335c1fdd 652-674,679,686,694-708,710-711
+  s_f9b8f1ebbd3c4b::t_a5e9fd3eea4eb1 709
+  s_f9b8f1ebbd3c4b::t_bb33dc39b195a0 955-957,965-992,998-1007,1009,1027-1028,1030-1031
+  s_f9b8f1ebbd3c4b::t_a0e0e116ec613b 770-791
+  s_f9b8f1ebbd3c4b::t_90ce00b6981caf 267-269
+  s_f9b8f1ebbd3c4b::t_84541758d668d5 993-997
+  s_f9b8f1ebbd3c4b::t_4260866a43c5a3 862-864
+  s_f9b8f1ebbd3c4b::t_b828ae3551b841 1029
+test/suite-analysis.test.js
+  s_f9b8f1ebbd3c4b::t_1db1186e5a42d7 170-187
+  s_f9b8f1ebbd3c4b::t_bdb2ccf914a3a2 1-45,57-96,112-137,148-169,188-240
+  s_f9b8f1ebbd3c4b::t_6e42b0b4672a03 46-56
+  s_f9b8f1ebbd3c4b::t_65c9772d75dd63 97-111
+  s_f9b8f1ebbd3c4b::t_6e185be525c7b7 138-147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7b2be7a8cfd86b7349fc2eaff6db0e1e151bbc64",
+  "prompts": {},
+  "sessions": {
+    "s_0522cc6f16ab7e": {
+      "agent_id": {
+        "tool": "kiro",
+        "id": "sess_9ce5076b-eafb-4ede-9d78-afc51c37d5c2",
+        "model": "auto"
+      },
+      "human_author": "albertoacn <alberto@tokbox.com>"
+    },
+    "s_f9b8f1ebbd3c4b": {
+      "agent_id": {
+        "tool": "kiro",
+        "id": "sess_b60aca75-63d8-4b03-8c5a-7a4874bd6f0f",
+        "model": "auto"
+      },
+      "human_author": "albertoacn <alberto@tokbox.com>"
+    }
+  }
+}
